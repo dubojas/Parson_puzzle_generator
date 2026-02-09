@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parsons Puzzle Generator (C)</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Auth screen: login / signup -->
+    <div id="auth-screen" class="auth-screen">
+        <div class="auth-card">
+            <h1>Parsons Puzzle (C)</h1>
+            <p class="auth-subtitle">Sign in or create an account to continue</p>
+            <div class="auth-tabs">
+                <button type="button" id="tab-login" class="auth-tab active">Login</button>
+                <button type="button" id="tab-signup" class="auth-tab">Sign up</button>
+            </div>
+            <form id="login-form" class="auth-form">
+                <input type="email" id="login-email" placeholder="Email" required>
+                <input type="password" id="login-password" placeholder="Password" required>
+                <p id="auth-error" class="auth-error hidden"></p>
+                <button type="submit" class="btn btn-primary btn-block">Log in</button>
+            </form>
+            <form id="signup-form" class="auth-form hidden">
+                <input type="email" id="signup-email" placeholder="Email" required>
+                <input type="password" id="signup-password" placeholder="Password" required minlength="6">
+                <p id="auth-error-signup" class="auth-error hidden"></p>
+                <button type="submit" class="btn btn-primary btn-block">Create account</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main app (after login) -->
+    <div id="app-container" class="container hidden">
+        <header>
+            <h1>Parsons Puzzle Generator (C)</h1>
+            <div class="header-right">
+                <a href="#" id="profile-link" class="header-icon" title="" aria-label="Profile">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+                </a>
+                <button type="button" id="logout-btn" class="header-icon" aria-label="Log out">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <div id="profile-page" class="profile-page hidden">
+            <div class="profile-card">
+                <h2>Your Profile</h2>
+                <div class="profile-info">
+                    <p><strong>Email</strong> <span id="profile-email"></span></p>
+                </div>
+                <div class="profile-stats">
+                    <h3>Statistics</h3>
+                    <div class="stat-row">
+                        <span class="stat-label">Puzzles completed</span>
+                        <span id="profile-puzzles-completed" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Average attempts</span>
+                        <span id="profile-avg-attempts" class="stat-value">—</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Average time (completed)</span>
+                        <span id="profile-avg-time" class="stat-value">—</span>
+                    </div>
+                </div>
+                <button type="button" id="profile-back-btn" class="btn btn-secondary">Back to Puzzles</button>
+            </div>
+        </div>
+
+        <div class="puzzle-selector">
+            <h2>Select a Puzzle Set</h2>
+            <div id="puzzle-sets-list" class="puzzle-sets-grid"></div>
+        </div>
+
+        <div id="puzzle-area" class="puzzle-area hidden">
+            <div class="puzzle-header">
+                <h2 id="puzzle-title"></h2>
+                <p id="puzzle-description"></p>
+                <div class="puzzle-meta">
+                    <span id="difficulty-badge"></span>
+                    <span id="attempts-counter">Attempts: 0</span>
+                </div>
+            </div>
+
+            <div class="blocks-container">
+                <h3>Reorder the blocks to solve the puzzle:</h3>
+                <div id="blocks-list" class="blocks-list"></div>
+            </div>
+
+            <div class="controls">
+                <button id="check-answer-btn" class="btn btn-primary">Check Answer</button>
+                <button id="reset-btn" class="btn btn-secondary">Reset</button>
+                <button id="new-puzzle-btn" class="btn btn-secondary">New Puzzle</button>
+            </div>
+
+            <div id="feedback-area" class="feedback-area hidden"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
