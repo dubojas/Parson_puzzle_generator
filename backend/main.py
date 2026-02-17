@@ -61,7 +61,7 @@ def initialize_puzzles():
                 {"id": "b2", "content": "    printf(\"%d\\n\", i);", "indent_level": 1, "is_distractor": False},
                 {"id": "b3", "content": "}", "indent_level": 0, "is_distractor": False},
             ],
-            "correct_order": ["b1", "b2", "b3"],
+            "correct_order": [["b1", "b2", "b3"]],
             "has_distractors": False,
             "requires_indentation": False,
             "fixed_indentation": True,
@@ -75,7 +75,7 @@ def initialize_puzzles():
                 {"id": "b2", "content": "printf(\"%d\\n\", i);", "indent_level": 1, "is_distractor": False},
                 {"id": "b3", "content": "}", "indent_level": 0, "is_distractor": False},
             ],
-            "correct_order": ["b1", "b2", "b3"],
+            "correct_order": [["b1", "b2", "b3"]],
             "has_distractors": False,
             "requires_indentation": True,
             "fixed_indentation": False,
@@ -91,7 +91,7 @@ def initialize_puzzles():
                 {"id": "d1", "content": "int i = 0;", "indent_level": 0, "is_distractor": True},
                 {"id": "d2", "content": "while (i < 5) {", "indent_level": 0, "is_distractor": True},
             ],
-            "correct_order": ["b1", "b2", "b3"],
+            "correct_order": [["b1", "b2", "b3"]],
             "has_distractors": True,
             "requires_indentation": True,
             "fixed_indentation": False,
@@ -111,7 +111,7 @@ def initialize_puzzles():
                 {"id": "b4", "content": "    printf(\"Not positive\\n\");", "indent_level": 1, "is_distractor": False},
                 {"id": "b5", "content": "}", "indent_level": 0, "is_distractor": False},
             ],
-            "correct_order": ["b1", "b2", "b3", "b4", "b5"],
+            "correct_order": [["b1", "b2", "b3", "b4", "b5"]],
             "has_distractors": False,
             "requires_indentation": False,
             "fixed_indentation": True,
@@ -127,7 +127,7 @@ def initialize_puzzles():
                 {"id": "b4", "content": "printf(\"Not positive\\n\");", "indent_level": 1, "is_distractor": False},
                 {"id": "b5", "content": "}", "indent_level": 0, "is_distractor": False},
             ],
-            "correct_order": ["b1", "b2", "b3", "b4", "b5"],
+            "correct_order": [["b1", "b2", "b3", "b4", "b5"]],
             "has_distractors": False,
             "requires_indentation": True,
             "fixed_indentation": False,
@@ -145,7 +145,7 @@ def initialize_puzzles():
                 {"id": "d1", "content": "if (x < 0) {", "indent_level": 0, "is_distractor": True},
                 {"id": "d2", "content": "printf(\"Negative\\n\");", "indent_level": 1, "is_distractor": True},
             ],
-            "correct_order": ["b1", "b2", "b3", "b4", "b5"],
+            "correct_order": [["b1", "b2", "b3", "b4", "b5"]],
             "has_distractors": True,
             "requires_indentation": True,
             "fixed_indentation": False,
@@ -163,7 +163,7 @@ def initialize_puzzles():
                 {"id": "b2", "content": "    printf(\"%d\\n\", i);", "indent_level": 1, "is_distractor": False},
                 {"id": "b3", "content": "}", "indent_level": 0, "is_distractor": False},
             ],
-            "correct_order": ["b1", "b2", "b3"],
+            "correct_order": [["b1", "b2", "b3"]],
             "has_distractors": False,
             "requires_indentation": False,
             "fixed_indentation": True,
@@ -180,7 +180,7 @@ def initialize_puzzles():
                 {"id": "b4", "content": "    }", "indent_level": 1, "is_distractor": False},
                 {"id": "b5", "content": "}", "indent_level": 0, "is_distractor": False},
             ],
-            "correct_order": ["b1", "b2", "b3", "b4", "b5"],
+            "correct_order": [["b1", "b2", "b3", "b4", "b5"], ["b1", "b2", "b3", "b5", "b4"]],
             "has_distractors": False,
             "requires_indentation": True,
             "fixed_indentation": False,
@@ -199,7 +199,7 @@ def initialize_puzzles():
                 {"id": "d1", "content": "for (int k = 0; k < 3; k++) {", "indent_level": 0, "is_distractor": True},
                 {"id": "d2", "content": "    printf(\"%d\\n\", k);", "indent_level": 1, "is_distractor": True},
             ],
-            "correct_order": ["b1", "b2", "b3", "b4", "b5"],
+            "correct_order": [["b1", "b2", "b3", "b4", "b5"], ["b1", "b2", "b3", "b5", "b4"]],
             "has_distractors": True,
             "requires_indentation": True,
             "fixed_indentation": False,
@@ -244,17 +244,35 @@ def get_difficulty_level(db: Session, user_id: int, puzzle_set_id: str) -> str:
     if not history:
         return "medium"
     # Use the first record's stats (we track per puzzle_id; for difficulty we care about failures in set)
-    failures = sum(p.failures for p in history)
-    attempts = sum(p.attempts for p in history)
+    failures = {}
+    attempts = {}
+    difficulties = ["easy", "medium", "hard"]
+    for diff in difficulties:
+        failures[diff] = sum(p.failures for p in history if p.puzzle_id == puzzle_set_id+"_"+diff)
+        attempts[diff] = sum(p.attempts for p in history if p.puzzle_id == puzzle_set_id+"_"+diff)
     times = []
     for p in history:
         times.extend(p.times)
-    avg_time = sum(times) / len(times) if times else 0
-    if failures >= 2:
-        return "easy"
-    if attempts <= 2 and avg_time < 30 and failures == 0:
-        return "hard"
-    return "medium"
+
+    
+    c = (attempts["hard"] - failures["hard"]) / (attempts["hard"] + 1)
+    if (c >= 0.4):
+        difficulty = "hard"
+    else:
+        c = (attempts["medium"] - failures["medium"]) / (attempts["medium"] + 1)
+        if c >= 0.7:
+            difficulty = "hard"
+        elif c >= 0.4:
+            difficulty = "medium"
+        else:
+            c = (attempts["easy"] - failures["easy"]) / (attempts["easy"] + 1)
+            if c >= 0.7:
+                difficulty = "medium"
+            else:
+                difficulty = "easy"
+    
+    return difficulty
+        
 
 
 def should_add_scaffolding(db: Session, user_id: int, puzzle_id: str) -> bool:
@@ -327,6 +345,7 @@ def get_puzzle(
 ):
     if puzzle_set_id not in puzzle_sets:
         raise HTTPException(status_code=404, detail="Puzzle set not found")
+    print(puzzle_set_id)
     difficulty = get_difficulty_level(db, user.id, puzzle_set_id)
     puzzle_data = puzzle_sets[puzzle_set_id][difficulty].copy()
     if should_add_scaffolding(db, user.id, puzzle_data["id"]):
@@ -340,10 +359,10 @@ def get_puzzle(
     unlocked = [b for b in blocks if not b.get("is_locked", False)]
     locked = [b for b in blocks if b.get("is_locked", False)]
     random.shuffle(unlocked)
-    correct_order = puzzle_data["correct_order"]
+    correct_orders = puzzle_data["correct_order"]
     locked_ids = {b["id"] for b in locked}
     result_blocks = []
-    for block_id in correct_order:
+    for block_id in correct_orders[0]:
         if block_id in locked_ids:
             for b in blocks:
                 if b["id"] == block_id:
@@ -377,18 +396,22 @@ def check_answer(
         raise HTTPException(status_code=404, detail="Puzzle not found")
     progress = get_or_create_progress(db, user.id, puzzle_id)
     progress.attempts += 1
-    correct_order = puzzle_data["correct_order"]
-    correct_set = set(correct_order)
-    submitted_order = [b.id for b in submission.blocks if b.id in correct_set]
-    order_correct = submitted_order == correct_order
+    correct_orders = puzzle_data["correct_order"]
+    order_correct = False
+    for correct_order in correct_orders:
+        correct_set = set(correct_order)
+        submitted_order = [b.id for b in submission.blocks if b.id in correct_set]
+        order_correct = order_correct or (submitted_order == correct_order)
+        
     indent_correct = True
-    if puzzle_data.get("requires_indentation", False) and not puzzle_data.get("fixed_indentation", False):
-        for block in submission.blocks:
-            if block.id in correct_order:
+    if order_correct:
+        if puzzle_data.get("requires_indentation", False) and not puzzle_data.get("fixed_indentation", False):
+            for block in submission.blocks:
                 orig = next((b for b in puzzle_data["blocks"] if b["id"] == block.id), None)
                 if orig and block.indent_level != orig["indent_level"]:
                     indent_correct = False
                     break
+
     is_correct = order_correct and indent_correct
     if not is_correct:
         progress.failures += 1
