@@ -1,6 +1,6 @@
 """SQLite database and SQLAlchemy models for users and progress."""
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Text
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 
@@ -29,6 +29,7 @@ class PuzzleProgress(Base):
     completed = Column(Boolean, default=False)
     avg_time = Column(Float, nullable=True)
     times_json = Column(Text, nullable=True)  # JSON array of completion times
+    date_time = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     @property
     def times(self):
