@@ -4,6 +4,7 @@ from pydantic import BaseModel, EmailStr
 from typing import List, Optional
 import random
 import time
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from database import init_db, get_db, User, PuzzleProgress
@@ -243,13 +244,20 @@ def get_difficulty_level(db: Session, user_id: int, puzzle_set_id: str) -> str:
     history = [p for p in progress_list if get_puzzle_set_id(p.puzzle_id) == puzzle_set_id]
     if not history:
         return "medium"
-    # Use the first record's stats (we track per puzzle_id; for difficulty we care about failures in set)
-    failures = {}
-    attempts = {}
+    history.sort(key = lambda p:p.date_time, reverse=True)
     difficulties = ["easy", "medium", "hard"]
+    # Use the first record's stats (we track per puzzle_id; for difficulty we care about failures in set)
+    failures = {diff : 0 for diff in difficulties}
+    attempts = {diff : 0 for diff in difficulties}
     for diff in difficulties:
-        failures[diff] = sum(p.failures for p in history if p.puzzle_id == puzzle_set_id+"_"+diff)
-        attempts[diff] = sum(p.attempts for p in history if p.puzzle_id == puzzle_set_id+"_"+diff)
+        considered_attempts = 0
+        for p in history:
+            if p.puzzle_id == puzzle_set_id+"_"+diff:
+                failures[diff] += p.failures
+                attempts[diff] += p.attempts
+                considered_attempts += 1
+            if considered_attempts >= 10:
+                break
     times = []
     for p in history:
         times.extend(p.times)
