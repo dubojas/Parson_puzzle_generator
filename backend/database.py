@@ -16,6 +16,7 @@ class User(Base):
     username = Column(String(255), nullable=False, default="")
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
+    role = Column(String(50), nullable=False, default="STUDENT")
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
@@ -54,6 +55,23 @@ def get_db():
         yield db
     finally:
         db.close()
+
+class Puzzle(Base):
+    __tablename__ = "puzzles"
+    id = Column(String(64), primary_key=True, index=True)
+    puzzle_set_id = Column(String(64), nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    description = Column(Text, nullable=False)
+    language = Column(String(50), nullable=False, default="c")
+    difficulty = Column(String(50), nullable=False)
+    blocks_json = Column(Text, nullable=False)  # JSON string of blocks
+    correct_order_json = Column(Text, nullable=False) # JSON string of list of lists
+    has_distractors = Column(Boolean, default=False)
+    requires_indentation = Column(Boolean, default=False)
+    fixed_indentation = Column(Boolean, default=False)
+    is_simplified = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    creator_id = Column(Integer, ForeignKey("users.id"), nullable=True)
 
 
 def init_db():

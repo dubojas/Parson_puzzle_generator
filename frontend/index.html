@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Parsons Puzzle Generator (C)</title>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
     <!-- Auth screen: login / signup -->
     <div id="auth-screen" class="auth-screen">
@@ -25,6 +27,13 @@
             <form id="signup-form" class="auth-form hidden">
                 <input type="email" id="signup-email" placeholder="Email" required>
                 <input type="password" id="signup-password" placeholder="Password" required minlength="6">
+                
+                <select id="signup-role" class="form-control" style="margin-bottom: 10px; width: 100%; padding: 10px;">
+                    <option value="STUDENT">Student</option>
+                    <option value="ADMIN">Admin</option>
+                </select>
+                <input type="password" id="signup-admin-code" placeholder="Admin Secret Code" class="hidden" style="margin-bottom: 10px;">
+
                 <p id="auth-error-signup" class="auth-error hidden"></p>
                 <button type="submit" class="btn btn-primary btn-block">Create account</button>
             </form>
@@ -36,11 +45,23 @@
         <header>
             <h1>Parsons Puzzle Generator (C)</h1>
             <div class="header-right">
+                <button type="button" id="admin-btn" class="header-btn hidden" title="Admin Dashboard">⚙️ Admin</button>
+                <button type="button" id="leaderboard-btn" class="header-btn" title="Leaderboard">🏆
+                    Leaderboard</button>
                 <a href="#" id="profile-link" class="header-icon" title="" aria-label="Profile">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
+                    </svg>
                 </a>
                 <button type="button" id="logout-btn" class="header-icon" aria-label="Log out">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
                 </button>
             </div>
         </header>
@@ -70,36 +91,111 @@
             </div>
         </div>
 
+        <div id="leaderboard-page" class="profile-page hidden">
+            <div class="profile-card" style="max-width: 800px; width: 100%;">
+                <h2>🏆 Live Leaderboard</h2>
+                <div class="leaderboard-container">
+                    <table class="leaderboard-table">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>User</th>
+                                <th>Score</th>
+                                <th>Solved</th>
+                                <th>Avg Time</th>
+                                <th>Failures</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboard-body">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+                <button type="button" id="leaderboard-back-btn" class="btn btn-secondary" style="margin-top: 20px;">Back
+                    to Puzzles</button>
+            </div>
+        </div>
+
+        <div id="admin-page" class="profile-page hidden">
+            <div class="profile-card" style="max-width: 1000px; width: 100%;">
+                <h2>⚙️ Admin Dashboard</h2>
+                <div class="admin-container">
+                    <p>Welcome to the Admin Panel. Here you can manage questions.</p>
+                    <button id="admin-create-puzzle-btn" class="btn btn-primary" style="margin-bottom: 20px;">+ Create New Puzzle</button>
+                    <!-- Form hidden by default -->
+                    <div id="admin-puzzle-form" class="hidden" style="text-align: left; background: #f8f9fa; padding: 15px; border-radius: 8px;">
+                        <h3>Create / Edit Puzzle</h3>
+                        <label>ID: <input type="text" id="admin-p-id" placeholder="e.g. string_1_easy" class="form-control"></label><br>
+                        <label>Set ID: <input type="text" id="admin-p-set" placeholder="e.g. string_1" class="form-control"></label><br>
+                        <label>Title: <input type="text" id="admin-p-title" class="form-control"></label><br>
+                        <label>Description: <textarea id="admin-p-desc" class="form-control"></textarea></label><br>
+                        <label>Difficulty: <select id="admin-p-diff" class="form-control"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label><br>
+                        <hr>
+                        <h4>Blocks JSON</h4>
+                        <textarea id="admin-p-blocks" class="form-control" rows="8" placeholder='[{"id":"b1", "content":"...", "indent_level":0, "is_distractor":false}]'></textarea>
+                        <h4>Correct Order JSON</h4>
+                        <textarea id="admin-p-order" class="form-control" rows="3" placeholder='[["b1", "b2"]]'></textarea>
+                        <br>
+                        <button id="admin-save-puzzle-btn" class="btn btn-primary">Save Puzzle</button>
+                        <button id="admin-cancel-puzzle-btn" class="btn btn-secondary">Cancel</button>
+                    </div>
+                </div>
+                <button type="button" id="admin-back-btn" class="btn btn-secondary" style="margin-top: 20px;">Back to Puzzles</button>
+            </div>
+        </div>
+
         <div class="puzzle-selector">
             <h2>Select a Puzzle Set</h2>
             <div id="puzzle-sets-list" class="puzzle-sets-grid"></div>
         </div>
 
-        <div id="puzzle-area" class="puzzle-area hidden">
-            <div class="puzzle-header">
-                <h2 id="puzzle-title"></h2>
-                <p id="puzzle-description"></p>
-                <div class="puzzle-meta">
-                    <span id="difficulty-badge"></span>
-                    <span id="attempts-counter">Attempts: 0</span>
+        <div id="puzzle-area" class="puzzle-area split-layout hidden">
+            <!-- Left Pane (Blocks) -->
+            <div class="left-pane">
+                <div class="puzzle-header">
+                    <h2 id="puzzle-title"></h2>
+                    <p id="puzzle-description"></p>
+                    <div class="puzzle-meta">
+                        <span id="difficulty-badge"></span>
+                        <span id="attempts-counter">Attempts: 0</span>
+                    </div>
+                </div>
+
+                <div class="blocks-container">
+                    <h3>Reorder the blocks to solve the puzzle:</h3>
+                    <div id="blocks-list" class="blocks-list"></div>
+                </div>
+
+                <div class="controls">
+                    <button id="check-answer-btn" class="btn btn-primary">Check Answer</button>
+                    <button id="reset-btn" class="btn btn-secondary">Reset</button>
+                    <button id="new-puzzle-btn" class="btn btn-secondary">New Puzzle</button>
+                </div>
+
+                <div id="feedback-area" class="feedback-area hidden"></div>
+            </div>
+
+            <!-- Right Pane (Editor & Console) -->
+            <div class="right-pane">
+                <div class="editor-header">
+                    <h3>Code Editor</h3>
+                    <button id="run-code-btn" class="btn btn-primary btn-sm">Run Code</button>
+                </div>
+                <div id="editor-container"></div>
+                <div class="terminal-container">
+                    <div class="terminal-header">Terminal / Output</div>
+                    <div id="terminal-output">Ready...</div>
                 </div>
             </div>
-
-            <div class="blocks-container">
-                <h3>Reorder the blocks to solve the puzzle:</h3>
-                <div id="blocks-list" class="blocks-list"></div>
-            </div>
-
-            <div class="controls">
-                <button id="check-answer-btn" class="btn btn-primary">Check Answer</button>
-                <button id="reset-btn" class="btn btn-secondary">Reset</button>
-                <button id="new-puzzle-btn" class="btn btn-secondary">New Puzzle</button>
-            </div>
-
-            <div id="feedback-area" class="feedback-area hidden"></div>
         </div>
     </div>
 
+    <!-- Load Monaco Editor -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
+    <script>
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs' } });
+    </script>
     <script src="app.js"></script>
 </body>
+
 </html>

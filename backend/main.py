@@ -1,10 +1,13 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, WebSocket, WebSocketDisconnect, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional
 import random
 import time
+import asyncio
 from datetime import datetime, timezone
+import os
+import httpx
 from sqlalchemy.orm import Session
 
 from database import init_db, get_db, User, PuzzleProgress
@@ -21,6 +24,27 @@ app.add_middleware(
 )
 
 puzzle_sets = {}
+
+# ---------- Real-Time Leaderboard WebSockets ----------
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: List[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        self.active_connections.remove(websocket)
+
+    async def broadcast(self, message: dict):
+        for connection in list(self.active_connections):
+            try:
+                await connection.send_json(message)
+            except Exception:
+                pass
+
+manager = ConnectionManager()
 
 
 # ---------- Pydantic models ----------
@@ -41,11 +65,32 @@ class PuzzleSubmission(BaseModel):
 class SignupRequest(BaseModel):
     email: EmailStr
     password: str
+    role: str = "STUDENT"
+    admin_code: str = ""
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+class PuzzleCreateRequest(BaseModel):
+    id: str
+    puzzle_set_id: str
+    title: str
+    description: str
+    language: str
+    difficulty: str
+    blocks_json: str
+    correct_order_json: str
+    has_distractors: bool
+    requires_indentation: bool
+    fixed_indentation: bool
+    is_simplified: bool
+
+
+class ExecuteRequest(BaseModel):
+    code: str
+    language_id: int = 50  # Default to C (GCC 9.2.0) in Judge0
 
 
 # ---------- C Puzzle content ----------
@@ -282,6 +327,43 @@ def get_difficulty_level(db: Session, user_id: int, puzzle_set_id: str) -> str:
     return difficulty
         
 
+def get_leaderboard_data(db: Session):
+    users = db.query(User).all()
+    progress = db.query(PuzzleProgress).all()
+    
+    user_map = {u.id: {"username": u.username or u.email.split("@")[0], "solved": 0, "failures": 0, "times": []} for u in users}
+    
+    for p in progress:
+        if p.user_id in user_map:
+            if p.completed:
+                user_map[p.user_id]["solved"] += 1
+            user_map[p.user_id]["failures"] += p.failures
+            if p.avg_time is not None:
+                user_map[p.user_id]["times"].append(p.avg_time)
+                
+    leaderboard = []
+    for uid, data in user_map.items():
+        # Only include active users
+        if data["solved"] > 0 or data["failures"] > 0:
+            avg_time = round(sum(data["times"]) / len(data["times"]), 2) if data["times"] else None
+            score = (data["solved"] * 10) - (data["failures"] * 2)
+            leaderboard.append({
+                "user_id": uid,
+                "username": data["username"],
+                "solved": data["solved"],
+                "failures": data["failures"],
+                "avg_time": avg_time,
+                "score": score
+            })
+            
+    # Sort: Score (desc), Avg Time (asc), Failures (asc)
+    leaderboard.sort(key=lambda x: (-x["score"], x["avg_time"] if x["avg_time"] is not None else float('inf'), x["failures"]))
+    
+    for i, user in enumerate(leaderboard):
+        user["rank"] = i + 1
+        
+    return leaderboard
+
 
 def should_add_scaffolding(db: Session, user_id: int, puzzle_id: str) -> bool:
     puzzle_set_id = get_puzzle_set_id(puzzle_id)
@@ -298,7 +380,7 @@ def should_add_scaffolding(db: Session, user_id: int, puzzle_id: str) -> bool:
 @app.on_event("startup")
 def startup():
     init_db()
-    initialize_puzzles()
+    # We no longer rely on in-memory dictionary initialize_puzzles() as they are in DB
 
 
 @app.get("/")
@@ -311,39 +393,95 @@ def root():
 def signup(body: SignupRequest, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == body.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
-    user = User(username=body.email, email=body.email, password_hash=hash_password(body.password))
+        
+    role = body.role.upper()
+    if role not in ["ADMIN", "STUDENT"]:
+        raise HTTPException(status_code=400, detail="Invalid role")
+        
+    if role == "ADMIN":
+        expected_code = os.getenv("ADMIN_SECRET_CODE", "SUPERSECRET123")
+        if body.admin_code != expected_code:
+            raise HTTPException(status_code=403, detail="Invalid admin secret code")
+            
+    user = User(username=body.email, email=body.email, password_hash=hash_password(body.password), role=role)
     db.add(user)
     db.commit()
     db.refresh(user)
-    token = create_access_token(data={"sub": str(user.id)})
-    return {"access_token": token, "token_type": "bearer", "user": {"id": user.id, "email": user.email}}
+    token = create_access_token(data={"sub": str(user.id), "role": user.role})
+    return {"access_token": token, "token_type": "bearer", "user": {"id": user.id, "email": user.email, "role": user.role}}
 
 
 @app.post("/api/auth/login")
 def login(body: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == body.email).first()
-    if not user or not verify_password(body.password, user.password_hash):
+    if not user or not user.password_hash or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    token = create_access_token(data={"sub": str(user.id)})
-    return {"access_token": token, "token_type": "bearer", "user": {"id": user.id, "email": user.email}}
+    token = create_access_token(data={"sub": str(user.id), "role": user.role})
+    return {"access_token": token, "token_type": "bearer", "user": {"id": user.id, "email": user.email, "role": user.role}}
 
 
 @app.get("/api/auth/me")
 def me(user: User = Depends(get_current_user)):
-    return {"id": user.id, "email": user.email}
+    return {"id": user.id, "email": user.email, "role": user.role}
 
+
+# ---------- Admin (Protected) ----------
+@app.post("/api/admin/puzzle")
+def create_puzzle(
+    req: PuzzleCreateRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    if db.query(Puzzle).filter(Puzzle.id == req.id).first():
+        raise HTTPException(status_code=400, detail="Puzzle ID already exists")
+    
+    puzzle = Puzzle(
+        id=req.id,
+        puzzle_set_id=req.puzzle_set_id,
+        title=req.title,
+        description=req.description,
+        language=req.language,
+        difficulty=req.difficulty,
+        blocks_json=req.blocks_json,
+        correct_order_json=req.correct_order_json,
+        has_distractors=req.has_distractors,
+        requires_indentation=req.requires_indentation,
+        fixed_indentation=req.fixed_indentation,
+        is_simplified=req.is_simplified,
+        creator_id=admin.id
+    )
+    db.add(puzzle)
+    db.commit()
+    db.refresh(puzzle)
+    return {"message": "Puzzle created successfully", "id": puzzle.id}
+
+@app.delete("/api/admin/puzzle/{puzzle_id}")
+def delete_puzzle(
+    puzzle_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin)
+):
+    puzzle = db.query(Puzzle).filter(Puzzle.id == puzzle_id).first()
+    if not puzzle:
+        raise HTTPException(status_code=404, detail="Puzzle not found")
+    db.delete(puzzle)
+    db.commit()
+    return {"message": "Puzzle deleted"}
 
 # ---------- Puzzle (protected) ----------
 @app.get("/api/puzzle-sets")
-def list_puzzle_sets():
-    return {
-        "puzzle_sets": [
-            {"id": "loop_1", "title": "Simple Loop (C)", "description": "Learn basic for-loop in C"},
-            {"id": "conditional_1", "title": "Conditional Logic (C)", "description": "Master if-else in C"},
-            {"id": "nested_loop_1", "title": "Nested Loops (C)", "description": "Work with nested loops in C"},
-        ]
-    }
-
+def list_puzzle_sets(db: Session = Depends(get_db)):
+    # Group by puzzle_set_id
+    puzzles = db.query(Puzzle).all()
+    sets_dict = {}
+    for p in puzzles:
+        if p.puzzle_set_id not in sets_dict:
+            sets_dict[p.puzzle_set_id] = {
+                "id": p.puzzle_set_id,
+                "title": p.title.split("-")[0].strip() if p.title else p.puzzle_set_id,
+                "description": p.description
+            }
+    return {"puzzle_sets": list(sets_dict.values())}
 
 @app.get("/api/puzzle/{puzzle_set_id}")
 def get_puzzle(
@@ -351,60 +489,76 @@ def get_puzzle(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    if puzzle_set_id not in puzzle_sets:
-        raise HTTPException(status_code=404, detail="Puzzle set not found")
-    print(puzzle_set_id)
     difficulty = get_difficulty_level(db, user.id, puzzle_set_id)
-    puzzle_data = puzzle_sets[puzzle_set_id][difficulty].copy()
-    if should_add_scaffolding(db, user.id, puzzle_data["id"]):
-        blocks = puzzle_data["blocks"]
+    # Find puzzle matching set and difficulty
+    puzzle_model = db.query(Puzzle).filter(
+        Puzzle.puzzle_set_id == puzzle_set_id,
+        Puzzle.difficulty == difficulty
+    ).first()
+    
+    if not puzzle_model:
+        # Fallback to any puzzle in set if difficulty missing
+        puzzle_model = db.query(Puzzle).filter(Puzzle.puzzle_set_id == puzzle_set_id).first()
+        if not puzzle_model:
+            raise HTTPException(status_code=404, detail="Puzzle set not found")
+            
+    blocks = json.loads(puzzle_model.blocks_json)
+    correct_orders = json.loads(puzzle_model.correct_order_json)
+    
+    if should_add_scaffolding(db, user.id, puzzle_model.id):
         if blocks:
             blocks[0]["is_locked"] = True
             blocks[-1]["is_locked"] = True
     if difficulty in ["easy", "medium"]:
-        puzzle_data["blocks"] = [b for b in puzzle_data["blocks"] if not b.get("is_distractor", False)]
-    blocks = puzzle_data["blocks"].copy()
+        blocks = [b for b in blocks if not b.get("is_distractor", False)]
+        
     unlocked = [b for b in blocks if not b.get("is_locked", False)]
     locked = [b for b in blocks if b.get("is_locked", False)]
     random.shuffle(unlocked)
-    correct_orders = puzzle_data["correct_order"]
+    
     locked_ids = {b["id"] for b in locked}
     result_blocks = []
-    for block_id in correct_orders[0]:
-        if block_id in locked_ids:
-            for b in blocks:
-                if b["id"] == block_id:
-                    result_blocks.append(b)
-                    break
-        else:
-            if unlocked:
-                result_blocks.append(unlocked.pop(0))
+    
+    if correct_orders and correct_orders[0]:
+        for block_id in correct_orders[0]:
+            if block_id in locked_ids:
+                for b in blocks:
+                    if b["id"] == block_id:
+                        result_blocks.append(b)
+                        break
+            else:
+                if unlocked:
+                    result_blocks.append(unlocked.pop(0))
     result_blocks.extend(unlocked)
-    puzzle_data["blocks"] = result_blocks
-    puzzle_data["difficulty"] = difficulty
-    return puzzle_data
+    
+    return {
+        "id": puzzle_model.id,
+        "title": puzzle_model.title,
+        "description": puzzle_model.description,
+        "difficulty": difficulty,
+        "blocks": result_blocks,
+        "requires_indentation": puzzle_model.requires_indentation,
+        "fixed_indentation": puzzle_model.fixed_indentation
+    }
 
 
 @app.post("/api/puzzle/check")
 def check_answer(
     submission: PuzzleSubmission,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     puzzle_id = submission.puzzle_id
-    puzzle_data = None
-    for ps in puzzle_sets.values():
-        for diff in ["easy", "medium", "hard"]:
-            if ps[diff]["id"] == puzzle_id:
-                puzzle_data = ps[diff]
-                break
-        if puzzle_data:
-            break
-    if not puzzle_data:
+    puzzle_model = db.query(Puzzle).filter(Puzzle.id == puzzle_id).first()
+    
+    if not puzzle_model:
         raise HTTPException(status_code=404, detail="Puzzle not found")
+        
+    blocks = json.loads(puzzle_model.blocks_json)
+    correct_orders = json.loads(puzzle_model.correct_order_json)
     progress = get_or_create_progress(db, user.id, puzzle_id)
     progress.attempts += 1
-    correct_orders = puzzle_data["correct_order"]
     order_correct = False
     for correct_order in correct_orders:
         correct_set = set(correct_order)
@@ -413,9 +567,9 @@ def check_answer(
         
     indent_correct = True
     if order_correct:
-        if puzzle_data.get("requires_indentation", False) and not puzzle_data.get("fixed_indentation", False):
+        if puzzle_model.requires_indentation and not puzzle_model.fixed_indentation:
             for block in submission.blocks:
-                orig = next((b for b in puzzle_data["blocks"] if b["id"] == block.id), None)
+                orig = next((b for b in blocks if b["id"] == block.id), None)
                 if orig and block.indent_level != orig["indent_level"]:
                     indent_correct = False
                     break
@@ -427,14 +581,21 @@ def check_answer(
         progress.append_time(submission.time_elapsed)
     db.commit()
     db.refresh(progress)
+    
+    # Broadcast leaderboard updates in background
+    leaderboard_data = get_leaderboard_data(db)
+    async def send_updates():
+        await manager.broadcast({"leaderboard": leaderboard_data})
+    background_tasks.add_task(send_updates)
+    
     feedback = []
     for i, block_id in enumerate(correct_order):
         submitted_idx = submitted_order.index(block_id) if block_id in submitted_order else -1
         pos_ok = submitted_idx == i
         indent_ok = True
-        if puzzle_data.get("requires_indentation", False):
+        if puzzle_model.requires_indentation:
             sub_block = next((b for b in submission.blocks if b.id == block_id), None)
-            orig = next((b for b in puzzle_data["blocks"] if b["id"] == block_id), None)
+            orig = next((b for b in blocks if b["id"] == block_id), None)
             if sub_block and orig:
                 indent_ok = sub_block.indent_level == orig["indent_level"]
         feedback.append({"block_id": block_id, "position_correct": pos_ok, "indent_correct": indent_ok})
@@ -488,3 +649,61 @@ def get_profile(user: User = Depends(get_current_user), db: Session = Depends(ge
             "avg_time_seconds": avg_time_seconds,
         },
     }
+
+
+# ---------- Leaderboard API ----------
+@app.get("/api/leaderboard")
+def get_leaderboard(db: Session = Depends(get_db)):
+    return {"leaderboard": get_leaderboard_data(db)}
+
+
+@app.websocket("/api/leaderboard/ws")
+async def websocket_leaderboard(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            # Keep connection alive
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+
+
+@app.post("/api/execute")
+async def execute_code(
+    body: ExecuteRequest,
+    user: User = Depends(get_current_user)
+):
+    """
+    Safely executes code via the public Judge0 CE API.
+    Does not run arbitrary code on the local server.
+    """
+    # Using the public Judge0 CE endpoint. 
+    # For production, consider self-hosting or using a RapidAPI key.
+    url = "https://ce.judge0.com/submissions?base64_encoded=false&wait=true"
+    payload = {
+        "source_code": body.code,
+        "language_id": body.language_id,
+    }
+    
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(url, json=payload, timeout=15.0)
+            
+            if response.status_code not in (200, 201):
+                raise HTTPException(
+                    status_code=500, 
+                    detail=f"Execution service error: {response.status_code}"
+                )
+            
+            result = response.json()
+            return {
+                "stdout": result.get("stdout"),
+                "stderr": result.get("stderr"),
+                "compile_output": result.get("compile_output"),
+                "message": result.get("message"),
+                "status": result.get("status", {}).get("description"),
+                "time": result.get("time"),
+                "memory": result.get("memory")
+            }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Execution failed: {str(e)}")

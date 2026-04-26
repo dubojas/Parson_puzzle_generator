@@ -546,3 +546,163 @@ header h1 {
 .block-item.incorrect-indent {
     border-left: 4px solid #f44336;
 }
+
+/* --- Editor & Terminal Split Layout --- */
+.split-layout {
+    display: flex !important; /* Override hidden */
+    flex-direction: row;
+    gap: 24px;
+    height: calc(100vh - 120px);
+    max-width: 1400px;
+}
+
+.split-layout.hidden {
+    display: none !important;
+}
+
+.left-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding-right: 10px;
+    min-width: 0;
+}
+
+.right-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #1e1e1e; /* VS Code dark theme background */
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    min-width: 0;
+}
+
+.editor-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #252526;
+    color: #e0e0e0;
+    border-bottom: 1px solid #333;
+}
+
+.editor-header h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.btn-sm {
+    padding: 6px 16px;
+    font-size: 13px;
+}
+
+#editor-container {
+    flex: 1;
+    min-height: 200px;
+    width: 100%;
+}
+
+.terminal-container {
+    height: 35%;
+    min-height: 150px;
+    background: #1e1e1e;
+    border-top: 1px solid #333;
+    display: flex;
+    flex-direction: column;
+}
+
+.terminal-header {
+    background: #252526;
+    color: #9cdcfe; /* VS Code blue-ish color */
+    padding: 8px 16px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+    border-bottom: 1px solid #333;
+}
+
+#terminal-output {
+    flex: 1;
+    padding: 12px 16px;
+    color: #cccccc;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.terminal-error { color: #f14c4c; }
+.terminal-success { color: #89d185; }
+.terminal-info { color: #dcdcaa; }
+
+/* --- Leaderboard --- */
+.header-btn {
+    background: rgba(255, 255, 255, 0.15);
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    margin-right: 15px;
+    transition: background 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.header-btn:hover {
+    background: rgba(255, 255, 255, 0.25);
+    transform: translateY(-1px);
+}
+
+.leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    text-align: left;
+}
+.leaderboard-table th, .leaderboard-table td {
+    padding: 12px 15px;
+    border-bottom: 1px solid #eee;
+}
+.leaderboard-table th {
+    background: #f8f9fa;
+    font-weight: 600;
+    color: #333;
+}
+.leaderboard-table tr {
+    transition: background-color 0.3s ease;
+}
+.leaderboard-table tr:hover {
+    background: #f1f3f5;
+}
+.leaderboard-table tr.current-user {
+    background: #e6fcf5;
+    font-weight: bold;
+}
+.leaderboard-table td strong {
+    color: #2b8a3e;
+    font-size: 1.1em;
+}
+.rank-badge {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    line-height: 28px;
+    text-align: center;
+    border-radius: 50%;
+    background: #e9ecef;
+    font-weight: bold;
+    color: #495057;
+}
+.rank-1 .rank-badge { background: #ffd700; color: #856404; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+.rank-2 .rank-badge { background: #e0e0e0; color: #383d41; }
+.rank-3 .rank-badge { background: #cd7f32; color: #721c24; }

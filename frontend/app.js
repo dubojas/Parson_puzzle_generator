@@ -4,6 +4,9 @@ const TOKEN_KEY = 'parson_token';
 let currentPuzzle = null;
 let startTime = null;
 let attempts = 0;
+let editor = null;
+let currentUserId = null;
+let leaderboardSocket = null;
 
 function getToken() {
     return localStorage.getItem(TOKEN_KEY);
@@ -51,9 +54,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
         const user = await res.json();
+        currentUserId = user.id;
         setHeaderUserEmail(user.email);
+        
+        if (user.role === 'ADMIN') {
+            document.getElementById('admin-btn')?.classList.remove('hidden');
+        } else {
+            document.getElementById('admin-btn')?.classList.add('hidden');
+        }
+        
         showApp();
         await loadPuzzleSets();
+        initLeaderboardWS();
     } catch (e) {
         clearToken();
         showAuthScreen();
@@ -67,6 +79,7 @@ function showProfilePage() {
     document.getElementById('app-container').classList.add('profile-open');
     document.querySelector('.puzzle-selector').classList.add('hidden');
     document.getElementById('puzzle-area').classList.add('hidden');
+    document.getElementById('leaderboard-page')?.classList.add('hidden');
     document.getElementById('profile-page').classList.remove('hidden');
     loadProfile();
 }
@@ -74,8 +87,19 @@ function showProfilePage() {
 function showPuzzleSelector() {
     document.getElementById('app-container').classList.remove('profile-open');
     document.getElementById('profile-page').classList.add('hidden');
+    document.getElementById('leaderboard-page')?.classList.add('hidden');
+    document.getElementById('admin-page')?.classList.add('hidden');
     document.getElementById('puzzle-area').classList.add('hidden');
     document.querySelector('.puzzle-selector').classList.remove('hidden');
+}
+
+function showAdminPage() {
+    document.getElementById('app-container').classList.add('profile-open');
+    document.querySelector('.puzzle-selector').classList.add('hidden');
+    document.getElementById('puzzle-area').classList.add('hidden');
+    document.getElementById('profile-page').classList.add('hidden');
+    document.getElementById('leaderboard-page')?.classList.add('hidden');
+    document.getElementById('admin-page').classList.remove('hidden');
 }
 
 async function loadProfile() {
@@ -122,6 +146,53 @@ function setupProfileLink() {
         }
     });
     document.getElementById('profile-back-btn').addEventListener('click', showPuzzleSelector);
+
+    document.getElementById('admin-btn')?.addEventListener('click', showAdminPage);
+    document.getElementById('admin-back-btn')?.addEventListener('click', showPuzzleSelector);
+    
+    // Admin Puzzle form toggle
+    document.getElementById('admin-create-puzzle-btn')?.addEventListener('click', () => {
+        document.getElementById('admin-puzzle-form').classList.remove('hidden');
+    });
+    
+    document.getElementById('admin-cancel-puzzle-btn')?.addEventListener('click', () => {
+        document.getElementById('admin-puzzle-form').classList.add('hidden');
+    });
+    
+    document.getElementById('admin-save-puzzle-btn')?.addEventListener('click', async () => {
+        const payload = {
+            id: document.getElementById('admin-p-id').value,
+            puzzle_set_id: document.getElementById('admin-p-set').value,
+            title: document.getElementById('admin-p-title').value,
+            description: document.getElementById('admin-p-desc').value,
+            language: "c",
+            difficulty: document.getElementById('admin-p-diff').value,
+            blocks_json: document.getElementById('admin-p-blocks').value,
+            correct_order_json: document.getElementById('admin-p-order').value,
+            has_distractors: document.getElementById('admin-p-blocks').value.includes('"is_distractor": true'),
+            requires_indentation: document.getElementById('admin-p-blocks').value.includes('"indent_level":') && !document.getElementById('admin-p-blocks').value.includes('"indent_level": 0'),
+            fixed_indentation: false,
+            is_simplified: false
+        };
+        
+        try {
+            const res = await fetch(`${API_BASE}/api/admin/puzzle`, {
+                method: 'POST',
+                headers: authHeaders(),
+                body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+                alert("Puzzle saved!");
+                document.getElementById('admin-puzzle-form').classList.add('hidden');
+                loadPuzzleSets();
+            } else {
+                const err = await res.json();
+                alert("Error: " + err.detail);
+            }
+        } catch(e) {
+            console.error(e);
+        }
+    });
 }
 
 function setupLogout() {
@@ -159,6 +230,16 @@ function setupAuthForms() {
         document.getElementById('auth-error-signup').classList.add('hidden');
     });
 
+    const signupRole = document.getElementById('signup-role');
+    const signupAdminCode = document.getElementById('signup-admin-code');
+    signupRole.addEventListener('change', () => {
+        if (signupRole.value === 'ADMIN') {
+            signupAdminCode.classList.remove('hidden');
+        } else {
+            signupAdminCode.classList.add('hidden');
+        }
+    });
+
     loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const errEl = document.getElementById('auth-error');
@@ -178,10 +259,19 @@ function setupAuthForms() {
                 return;
             }
             setToken(data.access_token);
+            currentUserId = data.user.id;
             setHeaderUserEmail(data.user.email);
+            
+            if (data.user.role === 'ADMIN') {
+                document.getElementById('admin-btn')?.classList.remove('hidden');
+            } else {
+                document.getElementById('admin-btn')?.classList.add('hidden');
+            }
+            
             showApp();
             setupLogout();
             await loadPuzzleSets();
+            initLeaderboardWS();
         } catch (err) {
             errEl.textContent = 'Network error. Try again.';
             errEl.classList.remove('hidden');
@@ -194,6 +284,8 @@ function setupAuthForms() {
         errEl.classList.add('hidden');
         const email = document.getElementById('signup-email').value.trim();
         const password = document.getElementById('signup-password').value;
+        const role = document.getElementById('signup-role').value;
+        const adminCode = document.getElementById('signup-admin-code').value;
         if (password.length < 6) {
             errEl.textContent = 'Password must be at least 6 characters';
             errEl.classList.remove('hidden');
@@ -203,7 +295,7 @@ function setupAuthForms() {
             const res = await fetch(`${API_BASE}/api/auth/signup`, {
                 method: 'POST',
                 headers: authHeaders(),
-                body: JSON.stringify({ email, password }),
+                body: JSON.stringify({ email, password, role: role, admin_code: adminCode }),
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
@@ -212,10 +304,19 @@ function setupAuthForms() {
                 return;
             }
             setToken(data.access_token);
+            currentUserId = data.user.id;
             setHeaderUserEmail(data.user.email);
+            
+            if (data.user.role === 'ADMIN') {
+                document.getElementById('admin-btn')?.classList.remove('hidden');
+            } else {
+                document.getElementById('admin-btn')?.classList.add('hidden');
+            }
+            
             showApp();
             setupLogout();
             await loadPuzzleSets();
+            initLeaderboardWS();
         } catch (err) {
             errEl.textContent = 'Network error. Try again.';
             errEl.classList.remove('hidden');
@@ -270,6 +371,7 @@ async function loadPuzzle(puzzleSetId) {
 
         renderBlocks(puzzle.blocks);
         document.getElementById('feedback-area').classList.add('hidden');
+        setTimeout(syncBlocksToEditor, 100);
     } catch (error) {
         console.error('Failed to load puzzle:', error);
         alert('Failed to load puzzle. Please try again.');
@@ -322,6 +424,7 @@ function makeSortable(container) {
     });
     container.addEventListener('dragend', (e) => {
         if (e.target.classList.contains('block-item')) e.target.classList.remove('dragging');
+        syncBlocksToEditor();
     });
     container.addEventListener('dragover', (e) => {
         e.preventDefault();
@@ -354,6 +457,7 @@ function increaseIndent(blockId) {
     currentIndent = Math.min(currentIndent + 1, 5);
     blockElement.dataset.indentLevel = currentIndent;
     updateBlockIndent(blockElement, currentIndent);
+    syncBlocksToEditor();
 }
 
 function decreaseIndent(blockId) {
@@ -363,6 +467,7 @@ function decreaseIndent(blockId) {
     currentIndent = Math.max(currentIndent - 1, 0);
     blockElement.dataset.indentLevel = currentIndent;
     updateBlockIndent(blockElement, currentIndent);
+    syncBlocksToEditor();
 }
 
 function updateBlockIndent(blockElement, indentLevel) {
@@ -481,5 +586,153 @@ window.toggleIndent = function (event, blockId) {
     currentIndent = (currentIndent + 1) % 6;
     blockElement.dataset.indentLevel = currentIndent;
     updateBlockIndent(blockElement, currentIndent);
+    syncBlocksToEditor();
     event.stopPropagation();
 };
+
+// --- Editor & Execution Logic ---
+require(['vs/editor/editor.main'], function () {
+    editor = monaco.editor.create(document.getElementById('editor-container'), {
+        value: '// Arrange blocks to generate code...\n',
+        language: 'c',
+        theme: 'vs-dark',
+        automaticLayout: true,
+        minimap: { enabled: false },
+        fontSize: 14,
+        fontFamily: "'Consolas', 'Courier New', monospace"
+    });
+});
+
+function syncBlocksToEditor() {
+    if (!editor) return;
+    const blocksList = document.getElementById('blocks-list');
+    if (!blocksList) return;
+    const blockElements = blocksList.querySelectorAll('.block-item');
+    let code = '';
+    blockElements.forEach((el) => {
+        code += el.querySelector('.block-content').textContent + '\\n';
+    });
+    // Add required main wrapper if it doesn't exist to make it runnable C code
+    if (code.trim() !== '' && !code.includes('int main')) {
+        code = '#include <stdio.h>\\n\\nint main() {\\n' + code + '    return 0;\\n}\\n';
+    }
+    editor.setValue(code);
+}
+
+document.getElementById('run-code-btn').addEventListener('click', async () => {
+    if (!editor) return;
+    const code = editor.getValue();
+    const terminal = document.getElementById('terminal-output');
+    terminal.innerHTML = '<span class="terminal-info">Running code on Judge0 CE... Please wait.</span>';
+
+    try {
+        const res = await fetch(`${API_BASE}/api/execute`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ code: code, language_id: 50 }) // 50 = C (GCC 9.2.0)
+        });
+
+        const result = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+            terminal.innerHTML = `<span class="terminal-error">Execution Error: ${result.detail || res.statusText}</span>`;
+            return;
+        }
+
+        let outputHTML = '';
+        if (result.compile_output) {
+            outputHTML += `<span class="terminal-error">Compile Output:\\n${escapeHtml(result.compile_output)}</span>\\n\\n`;
+        }
+        if (result.stdout) {
+            outputHTML += `<span>${escapeHtml(result.stdout)}</span>\\n`;
+        }
+        if (result.stderr) {
+            outputHTML += `<span class="terminal-error">${escapeHtml(result.stderr)}</span>\\n`;
+        }
+
+        if (!result.stdout && !result.stderr && !result.compile_output) {
+            outputHTML += `<span class="terminal-info">Program finished with no output.</span>\\n`;
+        }
+
+        outputHTML += `\\n<span class="terminal-info">Status: ${result.status || 'Unknown'} | Time: ${result.time || 0}s | Memory: ${result.memory || 0}KB</span>`;
+        terminal.innerHTML = outputHTML;
+
+    } catch (err) {
+        terminal.innerHTML = `<span class="terminal-error">Network Error: ${err.message}</span>`;
+    }
+});
+
+// --- Leaderboard Logic ---
+function showLeaderboardPage() {
+    document.getElementById('app-container').classList.add('profile-open');
+    document.querySelector('.puzzle-selector').classList.add('hidden');
+    document.getElementById('puzzle-area').classList.add('hidden');
+    document.getElementById('profile-page').classList.add('hidden');
+    document.getElementById('leaderboard-page').classList.remove('hidden');
+    fetchLeaderboard();
+}
+
+document.getElementById('leaderboard-btn').addEventListener('click', showLeaderboardPage);
+document.getElementById('leaderboard-back-btn').addEventListener('click', showPuzzleSelector);
+
+function initLeaderboardWS() {
+    if (leaderboardSocket) return;
+    const wsUrl = API_BASE.replace(/^http/, 'ws') + '/api/leaderboard/ws';
+    leaderboardSocket = new WebSocket(wsUrl);
+
+    leaderboardSocket.onmessage = (event) => {
+        try {
+            const data = JSON.parse(event.data);
+            const lbPage = document.getElementById('leaderboard-page');
+            if (data.leaderboard && lbPage && !lbPage.classList.contains('hidden')) {
+                renderLeaderboard(data.leaderboard);
+            }
+        } catch (e) { }
+    };
+
+    leaderboardSocket.onclose = () => {
+        leaderboardSocket = null;
+        // Try reconnecting quietly in the background
+        setTimeout(initLeaderboardWS, 5000);
+    };
+}
+
+async function fetchLeaderboard() {
+    try {
+        const res = await fetch(`${API_BASE}/api/leaderboard`, { headers: authHeaders() });
+        const data = await res.json();
+        if (data.leaderboard) {
+            renderLeaderboard(data.leaderboard);
+        }
+    } catch (err) {
+        console.error("Failed to fetch leaderboard", err);
+    }
+}
+
+function renderLeaderboard(leaderboard) {
+    const tbody = document.getElementById('leaderboard-body');
+    if (!tbody) return;
+
+    tbody.innerHTML = '';
+    leaderboard.forEach(user => {
+        const tr = document.createElement('tr');
+        if (user.user_id === currentUserId) {
+            tr.classList.add('current-user');
+        }
+        tr.classList.add(`rank-${user.rank}`);
+
+        const rankHtml = user.rank <= 3
+            ? `<span class="rank-badge">${user.rank}</span>`
+            : user.rank;
+
+        tr.innerHTML = `
+            <td>${rankHtml}</td>
+            <td>${escapeHtml(user.username)}</td>
+            <td><strong>${user.score}</strong></td>
+            <td>${user.solved}</td>
+            <td>${user.avg_time !== null ? user.avg_time + 's' : '-'}</td>
+            <td>${user.failures}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
