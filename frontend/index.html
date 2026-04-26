@@ -27,13 +27,11 @@
             <form id="signup-form" class="auth-form hidden">
                 <input type="email" id="signup-email" placeholder="Email" required>
                 <input type="password" id="signup-password" placeholder="Password" required minlength="6">
-                
-                <select id="signup-role" class="form-control" style="margin-bottom: 10px; width: 100%; padding: 10px;">
-                    <option value="STUDENT">Student</option>
-                    <option value="ADMIN">Admin</option>
-                </select>
-                <input type="password" id="signup-admin-code" placeholder="Admin Secret Code" class="hidden" style="margin-bottom: 10px;">
-
+                <div class="role-selector" style="display: flex; gap: 15px; margin-bottom: 10px; justify-content: center;">
+                    <label style="color: var(--text-primary);"><input type="radio" name="signup-role" value="STUDENT" checked> Student</label>
+                    <label style="color: var(--text-primary);"><input type="radio" name="signup-role" value="ADMIN"> Admin</label>
+                </div>
+                <input type="password" id="signup-admin-code" placeholder="Admin Secret Code" class="hidden">
                 <p id="auth-error-signup" class="auth-error hidden"></p>
                 <button type="submit" class="btn btn-primary btn-block">Create account</button>
             </form>
@@ -45,9 +43,9 @@
         <header>
             <h1>Parsons Puzzle Generator (C)</h1>
             <div class="header-right">
-                <button type="button" id="admin-btn" class="header-btn hidden" title="Admin Dashboard">⚙️ Admin</button>
                 <button type="button" id="leaderboard-btn" class="header-btn" title="Leaderboard">🏆
                     Leaderboard</button>
+                <button type="button" id="admin-link" class="header-btn hidden" title="Admin Dashboard">⚙️ Admin</button>
                 <a href="#" id="profile-link" class="header-icon" title="" aria-label="Profile">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round">
@@ -116,34 +114,6 @@
             </div>
         </div>
 
-        <div id="admin-page" class="profile-page hidden">
-            <div class="profile-card" style="max-width: 1000px; width: 100%;">
-                <h2>⚙️ Admin Dashboard</h2>
-                <div class="admin-container">
-                    <p>Welcome to the Admin Panel. Here you can manage questions.</p>
-                    <button id="admin-create-puzzle-btn" class="btn btn-primary" style="margin-bottom: 20px;">+ Create New Puzzle</button>
-                    <!-- Form hidden by default -->
-                    <div id="admin-puzzle-form" class="hidden" style="text-align: left; background: #f8f9fa; padding: 15px; border-radius: 8px;">
-                        <h3>Create / Edit Puzzle</h3>
-                        <label>ID: <input type="text" id="admin-p-id" placeholder="e.g. string_1_easy" class="form-control"></label><br>
-                        <label>Set ID: <input type="text" id="admin-p-set" placeholder="e.g. string_1" class="form-control"></label><br>
-                        <label>Title: <input type="text" id="admin-p-title" class="form-control"></label><br>
-                        <label>Description: <textarea id="admin-p-desc" class="form-control"></textarea></label><br>
-                        <label>Difficulty: <select id="admin-p-diff" class="form-control"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label><br>
-                        <hr>
-                        <h4>Blocks JSON</h4>
-                        <textarea id="admin-p-blocks" class="form-control" rows="8" placeholder='[{"id":"b1", "content":"...", "indent_level":0, "is_distractor":false}]'></textarea>
-                        <h4>Correct Order JSON</h4>
-                        <textarea id="admin-p-order" class="form-control" rows="3" placeholder='[["b1", "b2"]]'></textarea>
-                        <br>
-                        <button id="admin-save-puzzle-btn" class="btn btn-primary">Save Puzzle</button>
-                        <button id="admin-cancel-puzzle-btn" class="btn btn-secondary">Cancel</button>
-                    </div>
-                </div>
-                <button type="button" id="admin-back-btn" class="btn btn-secondary" style="margin-top: 20px;">Back to Puzzles</button>
-            </div>
-        </div>
-
         <div class="puzzle-selector">
             <h2>Select a Puzzle Set</h2>
             <div id="puzzle-sets-list" class="puzzle-sets-grid"></div>
@@ -187,6 +157,75 @@
                     <div id="terminal-output">Ready...</div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Load Monaco Editor -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
+    <script>
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs' }  });
+    </script>
+    <script src="app.js"></script>
+</body>
+
+</html>
+    <!-- Admin Pages -->
+    <div id="admin-page" class="profile-page hidden">
+        <div class="profile-card" style="max-width: 900px; width: 100%;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2>⚙️ Admin Dashboard</h2>
+                <button id="admin-create-btn" class="btn btn-primary">Create New Puzzle</button>
+            </div>
+            <div class="leaderboard-container" style="margin-top: 20px;">
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Set</th>
+                            <th>Title</th>
+                            <th>Difficulty</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-puzzles-body"></tbody>
+                </table>
+            </div>
+            <button type="button" id="admin-back-btn" class="btn btn-secondary" style="margin-top: 20px;">Back to App</button>
+        </div>
+    </div>
+
+    <div id="admin-form-page" class="profile-page hidden">
+        <div class="profile-card" style="max-width: 800px; width: 100%;">
+            <h2 id="admin-form-title">Create Puzzle</h2>
+            <form id="admin-puzzle-form" style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+                <input type="text" id="admin-puzzle-id" placeholder="Puzzle ID (e.g., loop_1_easy)" required class="auth-form input">
+                <input type="text" id="admin-puzzle-set" placeholder="Set ID (e.g., loop_1)" required class="auth-form input">
+                <input type="text" id="admin-puzzle-title" placeholder="Title" required class="auth-form input">
+                <textarea id="admin-puzzle-desc" placeholder="Description" required rows="3" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);"></textarea>
+                
+                <select id="admin-puzzle-diff" required style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);">
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                </select>
+
+                <div style="display: flex; gap: 20px;">
+                    <label style="color: var(--text-primary);"><input type="checkbox" id="admin-req-indent"> Requires Indentation</label>
+                    <label style="color: var(--text-primary);"><input type="checkbox" id="admin-fix-indent"> Fixed Indentation</label>
+                    <label style="color: var(--text-primary);"><input type="checkbox" id="admin-simplified"> Is Simplified (No IDE)</label>
+                </div>
+
+                <label style="color: var(--text-primary);">Blocks JSON (must be valid JSON array):</label>
+                <textarea id="admin-puzzle-blocks" required rows="8" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); font-family: monospace;"></textarea>
+
+                <label style="color: var(--text-primary);">Correct Order JSON (e.g. [["b1", "b2"]]):</label>
+                <input type="text" id="admin-puzzle-order" required class="auth-form input" style="font-family: monospace;">
+
+                <div style="display: flex; gap: 15px; margin-top: 10px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">Save Puzzle</button>
+                    <button type="button" id="admin-form-cancel" class="btn btn-secondary" style="flex: 1;">Cancel</button>
+                </div>
+            </form>
         </div>
     </div>
 

@@ -15,9 +15,6 @@ def migrate():
     db = SessionLocal()
     try:
         users = db.query(User).all()
-        for user in users:
-            if not user.role:
-                user.role = "STUDENT"
         
         for set_id, diffs in puzzle_sets.items():
             for difficulty, p in diffs.items():

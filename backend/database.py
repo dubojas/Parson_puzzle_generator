@@ -16,7 +16,7 @@ class User(Base):
     username = Column(String(255), nullable=False, default="")
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
-    role = Column(String(50), nullable=False, default="STUDENT")
+    role = Column(String(50), default="STUDENT")
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
