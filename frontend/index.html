@@ -27,11 +27,16 @@
             <form id="signup-form" class="auth-form hidden">
                 <input type="email" id="signup-email" placeholder="Email" required>
                 <input type="password" id="signup-password" placeholder="Password" required minlength="6">
-                <div class="role-selector" style="display: flex; gap: 15px; margin-bottom: 10px; justify-content: center;">
-                    <label style="color: var(--text-primary);"><input type="radio" name="signup-role" value="STUDENT" checked> Student</label>
-                    <label style="color: var(--text-primary);"><input type="radio" name="signup-role" value="ADMIN"> Admin</label>
+                <div class="role-selector"
+                    style="display: flex; gap: 15px; margin-bottom: 10px; justify-content: center;">
+                    <label style="color: var(--text-primary);"><input type="radio" name="signup-role" value="STUDENT"
+                            checked> Student</label>
+                    <label style="color: var(--text-primary);"><input type="radio" name="signup-role" value="ADMIN">
+                        Admin</label>
                 </div>
-                <input type="password" id="signup-admin-code" placeholder="Admin Secret Code" class="hidden">
+                <label id="signup-admin-label" for="signup-admin-code"
+                    style="color: var(--text-primary); font-size: 0.9rem; margin-top: 5px;">Secret Admin Code</label>
+                <input type="password" id="signup-admin-code" placeholder="Secret Admin Code">
                 <p id="auth-error-signup" class="auth-error hidden"></p>
                 <button type="submit" class="btn btn-primary btn-block">Create account</button>
             </form>
@@ -43,17 +48,35 @@
         <header>
             <h1>Parsons Puzzle Generator (C)</h1>
             <div class="header-right">
-                <button type="button" id="leaderboard-btn" class="header-btn" title="Leaderboard">🏆
-                    Leaderboard</button>
-                <button type="button" id="admin-link" class="header-btn hidden" title="Admin Dashboard">⚙️ Admin</button>
-                <a href="#" id="profile-link" class="header-icon" title="" aria-label="Profile">
+                <button type="button" id="leaderboard-btn" class="header-icon nav-tooltip" data-label="Leaderboard"
+                    title="Leaderboard">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="14" width="4" height="7" rx="1" />
+                        <rect x="9" y="9" width="4" height="12" rx="1" />
+                        <rect x="16" y="4" width="4" height="17" rx="1" />
+                        <polyline points="2 7 9 2 16 7 22 3" />
+                    </svg>
+                </button>
+                <button type="button" id="admin-link" class="header-icon nav-tooltip hidden" data-label="Admin"
+                    title="Admin Dashboard">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3" />
+                        <path
+                            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                    </svg>
+                </button>
+                <a href="#" id="profile-link" class="header-icon nav-tooltip" data-label="Profile" title=""
+                    aria-label="Profile">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="8" r="4" />
                         <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
                     </svg>
                 </a>
-                <button type="button" id="logout-btn" class="header-icon" aria-label="Log out">
+                <button type="button" id="logout-btn" class="header-icon nav-tooltip" data-label="Logout"
+                    aria-label="Log out">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                         stroke-linecap="round" stroke-linejoin="round">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -158,76 +181,117 @@
                 </div>
             </div>
         </div>
-    </div>
 
-    <!-- Load Monaco Editor -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>
-    <script>
-        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs' }  });
-    </script>
-    <script src="app.js"></script>
-</body>
-
-</html>
-    <!-- Admin Pages -->
-    <div id="admin-page" class="profile-page hidden">
-        <div class="profile-card" style="max-width: 900px; width: 100%;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h2>⚙️ Admin Dashboard</h2>
-                <button id="admin-create-btn" class="btn btn-primary">Create New Puzzle</button>
-            </div>
-            <div class="leaderboard-container" style="margin-top: 20px;">
-                <table class="leaderboard-table">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Set</th>
-                            <th>Title</th>
-                            <th>Difficulty</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="admin-puzzles-body"></tbody>
-                </table>
-            </div>
-            <button type="button" id="admin-back-btn" class="btn btn-secondary" style="margin-top: 20px;">Back to App</button>
-        </div>
-    </div>
-
-    <div id="admin-form-page" class="profile-page hidden">
-        <div class="profile-card" style="max-width: 800px; width: 100%;">
-            <h2 id="admin-form-title">Create Puzzle</h2>
-            <form id="admin-puzzle-form" style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
-                <input type="text" id="admin-puzzle-id" placeholder="Puzzle ID (e.g., loop_1_easy)" required class="auth-form input">
-                <input type="text" id="admin-puzzle-set" placeholder="Set ID (e.g., loop_1)" required class="auth-form input">
-                <input type="text" id="admin-puzzle-title" placeholder="Title" required class="auth-form input">
-                <textarea id="admin-puzzle-desc" placeholder="Description" required rows="3" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);"></textarea>
-                
-                <select id="admin-puzzle-diff" required style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);">
-                    <option value="easy">Easy</option>
-                    <option value="medium">Medium</option>
-                    <option value="hard">Hard</option>
-                </select>
-
-                <div style="display: flex; gap: 20px;">
-                    <label style="color: var(--text-primary);"><input type="checkbox" id="admin-req-indent"> Requires Indentation</label>
-                    <label style="color: var(--text-primary);"><input type="checkbox" id="admin-fix-indent"> Fixed Indentation</label>
-                    <label style="color: var(--text-primary);"><input type="checkbox" id="admin-simplified"> Is Simplified (No IDE)</label>
+        <!-- Admin Pages -->
+        <div id="admin-layout" class="admin-layout hidden">
+            <div id="admin-page" class="profile-page hidden">
+                <div class="profile-card" style="max-width: 900px; width: 100%;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h2>⚙️ Admin Dashboard</h2>
+                        <button id="admin-create-btn" class="btn btn-primary">Create New Puzzle</button>
+                    </div>
+                    <div class="leaderboard-container" style="margin-top: 20px;">
+                        <table class="leaderboard-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Set</th>
+                                    <th>Title</th>
+                                    <th>Difficulty</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-puzzles-body"></tbody>
+                        </table>
+                    </div>
                 </div>
+            </div>
 
-                <label style="color: var(--text-primary);">Blocks JSON (must be valid JSON array):</label>
-                <textarea id="admin-puzzle-blocks" required rows="8" style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); font-family: monospace;"></textarea>
+            <div id="admin-form-page" class="profile-page hidden">
+                <div class="profile-card" style="max-width: 800px; width: 100%;">
+                    <h2 id="admin-form-title">Create Puzzle</h2>
+                    <form id="admin-puzzle-form"
+                        style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
+                        <input type="text" style="font-size: 20px;" id="admin-puzzle-id"
+                            placeholder="Puzzle ID (e.g., loop_1_easy)" required class="auth-form input">
+                        <input type="text" style="font-size: 20px;" id="admin-puzzle-set"
+                            placeholder="Set ID (e.g., loop_1)" required class="auth-form input">
+                        <input type="text" style="font-size: 20px;" id="admin-puzzle-title" placeholder="Title" required
+                            class="auth-form input">
+                        <textarea style="font-size: 20px;" id="admin-puzzle-desc" placeholder="Description" required
+                            rows="3"
+                            style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);"></textarea>
 
-                <label style="color: var(--text-primary);">Correct Order JSON (e.g. [["b1", "b2"]]):</label>
-                <input type="text" id="admin-puzzle-order" required class="auth-form input" style="font-family: monospace;">
+                        <select id="admin-puzzle-diff" required
+                            style="padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);">
+                            <option value="easy">Easy</option>
+                            <option value="medium">Medium</option>
+                            <option value="hard">Hard</option>
+                        </select>
 
-                <div style="display: flex; gap: 15px; margin-top: 10px;">
-                    <button type="submit" class="btn btn-primary" style="flex: 1;">Save Puzzle</button>
-                    <button type="button" id="admin-form-cancel" class="btn btn-secondary" style="flex: 1;">Cancel</button>
+                        <div style="display: flex; gap: 20px;">
+                            <label style="color: var(--text-primary);"><input type="checkbox" id="admin-req-indent">
+                                Requires Indentation</label>
+                            <label style="color: var(--text-primary);"><input type="checkbox" id="admin-fix-indent">
+                                Fixed Indentation</label>
+                            <label style="color: var(--text-primary);"><input type="checkbox" id="admin-simplified"> Is
+                                Simplified (No IDE)</label>
+                        </div>
+
+                        <label style="color: var(--text-primary);">Blocks JSON (must be valid JSON array):</label>
+                        <small style="color: var(--text-secondary);">Example: [{"id": "b1", "content": "if (x > 0) {",
+                            "indent_level": 0, "is_distractor": false}]<br>Use <strong>true/false</strong> (not
+                            True/False), and double quotes only.</small>
+                        <textarea id="admin-puzzle-blocks" required rows="8"
+                            style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); font-family: monospace;"></textarea>
+
+                        <label style="color: var(--text-primary);">Correct Order JSON (array of arrays, e.g. [["b1",
+                            "b2"]]):</label>
+                        <input type="text" id="admin-puzzle-order" required class="auth-form input"
+                            style="font-family: monospace;" placeholder='[["b1", "b2", "b3"]]'>
+                        <small style="color: var(--text-secondary);">Must be an array of arrays. Each inner array is one
+                            valid solution order.</small>
+
+                        <div style="display: flex; gap: 15px; margin-top: 10px;">
+                            <button type="submit" class="btn btn-primary" style="flex: 1;">Save Puzzle</button>
+                            <button type="button" id="admin-form-cancel" class="btn btn-secondary"
+                                style="flex: 1;">Cancel</button>
+                        </div>
+                    </form>
                 </div>
-            </form>
-        </div>
-    </div>
+            </div>
+
+            <div id="admin-profile-page" class="profile-page hidden">
+                <div class="profile-card">
+                    <h2>Admin Profile</h2>
+                    <div class="profile-info">
+                        <p><strong>Email</strong> <span id="admin-profile-email"></span></p>
+                    </div>
+                    <div class="profile-stats">
+                        <h3>Number of Problems Created</h3>
+                        <div class="stat-row">
+                            <span class="stat-label">Total problems created</span>
+                            <span id="admin-total-created" class="stat-value">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Easy problems</span>
+                            <span id="admin-easy-created" class="stat-value">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Medium problems</span>
+                            <span id="admin-medium-created" class="stat-value">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Hard problems</span>
+                            <span id="admin-hard-created" class="stat-value">0</span>
+                        </div>
+                    </div>
+                    <button type="button" id="admin-profile-back-btn" class="btn btn-secondary">Back to
+                        Dashboard</button>
+                </div>
+            </div>
+        </div> <!-- Close admin-layout -->
+    </div> <!-- Close app-container -->
 
     <!-- Load Monaco Editor -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.39.0/min/vs/loader.min.js"></script>

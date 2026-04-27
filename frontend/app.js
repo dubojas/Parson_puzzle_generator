@@ -61,7 +61,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         updateAdminVisibility();
 
         showApp();
-        await loadPuzzleSets();
+        if (currentUserRole === 'ADMIN') {
+            showAdminPage();
+        } else {
+            showPuzzleSelector();
+            await loadPuzzleSets();
+        }
         initLeaderboardWS();
     } catch (e) {
         clearToken();
@@ -73,18 +78,45 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function showProfilePage() {
+    if (currentUserRole === 'ADMIN') {
+        showAdminProfilePage();
+        return;
+    }
     document.getElementById('app-container').classList.add('profile-open');
     document.querySelector('.puzzle-selector').classList.add('hidden');
     document.getElementById('puzzle-area').classList.add('hidden');
     document.getElementById('leaderboard-page')?.classList.add('hidden');
+    document.getElementById('admin-layout')?.classList.add('hidden');
+    document.getElementById('admin-page')?.classList.add('hidden');
+    document.getElementById('admin-form-page')?.classList.add('hidden');
+    document.getElementById('admin-profile-page')?.classList.add('hidden');
     document.getElementById('profile-page').classList.remove('hidden');
     loadProfile();
 }
 
+function showAdminProfilePage() {
+    document.getElementById('app-container').classList.add('profile-open');
+    document.querySelector('.puzzle-selector').classList.add('hidden');
+    document.getElementById('puzzle-area').classList.add('hidden');
+    document.getElementById('leaderboard-page')?.classList.add('hidden');
+    document.getElementById('admin-layout')?.classList.remove('hidden');
+    document.getElementById('admin-page')?.classList.add('hidden');
+    document.getElementById('admin-form-page')?.classList.add('hidden');
+    document.getElementById('profile-page').classList.add('hidden');
+    document.getElementById('admin-profile-page').classList.remove('hidden');
+    loadAdminProfile();
+}
+
 function showPuzzleSelector() {
+    if (currentUserRole === 'ADMIN') {
+        showAdminPage();
+        return;
+    }
     document.getElementById('app-container').classList.remove('profile-open');
     document.getElementById('profile-page').classList.add('hidden');
+    document.getElementById('admin-profile-page')?.classList.add('hidden');
     document.getElementById('leaderboard-page')?.classList.add('hidden');
+    document.getElementById('admin-layout')?.classList.add('hidden');
     document.getElementById('admin-page')?.classList.add('hidden');
     document.getElementById('admin-form-page')?.classList.add('hidden');
     document.getElementById('puzzle-area').classList.add('hidden');
@@ -96,8 +128,10 @@ function updateAdminVisibility() {
     if (adminLink) {
         if (currentUserRole === 'ADMIN') {
             adminLink.classList.remove('hidden');
+            adminLink.style.display = '';
         } else {
             adminLink.classList.add('hidden');
+            adminLink.style.display = 'none';
         }
     }
 }
@@ -112,8 +146,10 @@ function showAdminPage() {
     document.querySelector('.puzzle-selector').classList.add('hidden');
     document.getElementById('puzzle-area').classList.add('hidden');
     document.getElementById('profile-page').classList.add('hidden');
+    document.getElementById('admin-profile-page')?.classList.add('hidden');
     document.getElementById('leaderboard-page')?.classList.add('hidden');
-    document.getElementById('admin-form-page')?.classList.add('hidden');
+    document.getElementById('admin-layout').classList.remove('hidden');
+    document.getElementById('admin-form-page').classList.add('hidden');
     document.getElementById('admin-page').classList.remove('hidden');
     loadAdminPuzzles();
 }
@@ -124,6 +160,7 @@ function showAdminFormPage(puzzle = null) {
         showPuzzleSelector();
         return;
     }
+    document.getElementById('admin-layout').classList.remove('hidden');
     document.getElementById('admin-page').classList.add('hidden');
     document.getElementById('admin-form-page').classList.remove('hidden');
     
@@ -168,6 +205,26 @@ async function loadProfile() {
     }
 }
 
+async function loadAdminProfile() {
+    try {
+        const res = await fetch(`${API_BASE}/api/admin/profile`, { headers: authHeaders() });
+        if (res.status === 401) {
+            clearToken();
+            showAuthScreen();
+            setupAuthForms();
+            return;
+        }
+        const data = await res.json();
+        document.getElementById('admin-profile-email').textContent = data.user.email;
+        document.getElementById('admin-total-created').textContent = data.stats.total_created;
+        document.getElementById('admin-easy-created').textContent = data.stats.easy_created;
+        document.getElementById('admin-medium-created').textContent = data.stats.medium_created;
+        document.getElementById('admin-hard-created').textContent = data.stats.hard_created;
+    } catch (e) {
+        console.error('Failed to load admin profile', e);
+    }
+}
+
 function setHeaderUserEmail(email) {
     const profileLink = document.getElementById('profile-link');
     if (profileLink) {
@@ -180,7 +237,11 @@ function isProfileVisible() {
 }
 
 function setupProfileLink() {
-    document.getElementById('profile-link').addEventListener('click', (e) => {
+    // Clone nodes to remove any previously attached listeners before re-attaching
+    const profileLink = document.getElementById('profile-link');
+    const freshProfileLink = profileLink.cloneNode(true);
+    profileLink.replaceWith(freshProfileLink);
+    freshProfileLink.addEventListener('click', (e) => {
         e.preventDefault();
         if (isProfileVisible()) {
             showPuzzleSelector();
@@ -188,7 +249,11 @@ function setupProfileLink() {
             showProfilePage();
         }
     });
-    document.getElementById('profile-back-btn').addEventListener('click', showPuzzleSelector);
+
+    const backBtn = document.getElementById('profile-back-btn');
+    const freshBackBtn = backBtn.cloneNode(true);
+    backBtn.replaceWith(freshBackBtn);
+    freshBackBtn.addEventListener('click', showPuzzleSelector);
 }
 
 function setupLogout() {
@@ -231,8 +296,10 @@ function setupAuthForms() {
         radio.addEventListener('change', (e) => {
             if (e.target.value === 'ADMIN') {
                 signupAdminCode.classList.remove('hidden');
+                document.getElementById('signup-admin-label')?.classList.remove('hidden');
             } else {
                 signupAdminCode.classList.add('hidden');
+                document.getElementById('signup-admin-label')?.classList.add('hidden');
             }
         });
     });
@@ -251,7 +318,17 @@ function setupAuthForms() {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                errEl.textContent = data.detail || 'Login failed';
+                let errorMsg = 'Login failed';
+                if (data.detail) {
+                    if (Array.isArray(data.detail)) {
+                        errorMsg = data.detail.map(err => err.msg).join(', ');
+                    } else if (typeof data.detail === 'string') {
+                        errorMsg = data.detail;
+                    } else {
+                        errorMsg = JSON.stringify(data.detail);
+                    }
+                }
+                errEl.textContent = errorMsg;
                 errEl.classList.remove('hidden');
                 return;
             }
@@ -262,7 +339,13 @@ function setupAuthForms() {
             updateAdminVisibility();
             showApp();
             setupLogout();
-            await loadPuzzleSets();
+            setupProfileLink();
+            if (currentUserRole === 'ADMIN') {
+                showAdminPage();
+            } else {
+                showPuzzleSelector();
+                await loadPuzzleSets();
+            }
             initLeaderboardWS();
         } catch (err) {
             errEl.textContent = 'Network error. Try again.';
@@ -284,6 +367,18 @@ function setupAuthForms() {
             errEl.classList.remove('hidden');
             return;
         }
+
+        if (role === 'STUDENT' && adminCode !== 'secret_admin') {
+            errEl.textContent = 'Invalid secret key';
+            errEl.classList.remove('hidden');
+            return;
+        }
+
+        if (role === 'ADMIN' && adminCode !== 'secret_admin') {
+            errEl.textContent = 'Invalid secret key';
+            errEl.classList.remove('hidden');
+            return;
+        }
         try {
             const res = await fetch(`${API_BASE}/api/auth/signup`, {
                 method: 'POST',
@@ -292,7 +387,17 @@ function setupAuthForms() {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                errEl.textContent = data.detail || 'Signup failed';
+                let errorMsg = 'Signup failed';
+                if (data.detail) {
+                    if (Array.isArray(data.detail)) {
+                        errorMsg = data.detail.map(err => err.msg).join(', ');
+                    } else if (typeof data.detail === 'string') {
+                        errorMsg = data.detail;
+                    } else {
+                        errorMsg = JSON.stringify(data.detail);
+                    }
+                }
+                errEl.textContent = errorMsg;
                 errEl.classList.remove('hidden');
                 return;
             }
@@ -303,7 +408,13 @@ function setupAuthForms() {
             updateAdminVisibility();
             showApp();
             setupLogout();
-            await loadPuzzleSets();
+            setupProfileLink();
+            if (currentUserRole === 'ADMIN') {
+                showAdminPage();
+            } else {
+                showPuzzleSelector();
+                await loadPuzzleSets();
+            }
             initLeaderboardWS();
         } catch (err) {
             errEl.textContent = 'Network error. Try again.';
@@ -340,6 +451,11 @@ async function loadPuzzle(puzzleSetId) {
             clearToken();
             showAuthScreen();
             setupAuthForms();
+            return;
+        }
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            alert(err.detail || `Failed to load puzzle (HTTP ${response.status}). Please try again.`);
             return;
         }
         const puzzle = await response.json();
@@ -598,11 +714,11 @@ function syncBlocksToEditor() {
     const blockElements = blocksList.querySelectorAll('.block-item');
     let code = '';
     blockElements.forEach((el) => {
-        code += el.querySelector('.block-content').textContent + '\\n';
+        code += el.querySelector('.block-content').textContent + '\n';
     });
     // Add required main wrapper if it doesn't exist to make it runnable C code
     if (code.trim() !== '' && !code.includes('int main')) {
-        code = '#include <stdio.h>\\n\\nint main() {\\n' + code + '    return 0;\\n}\\n';
+        code = '#include <stdio.h>\n\nint main() {\n' + code + '    return 0;\n}\n';
     }
     editor.setValue(code);
 }
@@ -656,7 +772,17 @@ function showLeaderboardPage() {
     document.querySelector('.puzzle-selector').classList.add('hidden');
     document.getElementById('puzzle-area').classList.add('hidden');
     document.getElementById('profile-page').classList.add('hidden');
+    document.getElementById('admin-profile-page')?.classList.add('hidden');
+    document.getElementById('admin-layout')?.classList.add('hidden');
+    document.getElementById('admin-page')?.classList.add('hidden');
+    document.getElementById('admin-form-page')?.classList.add('hidden');
     document.getElementById('leaderboard-page').classList.remove('hidden');
+
+    const backBtn = document.getElementById('leaderboard-back-btn');
+    if (backBtn) {
+        backBtn.textContent = currentUserRole === 'ADMIN' ? 'Back to Dashboard' : 'Back to Puzzles';
+    }
+
     fetchLeaderboard();
 }
 
@@ -726,7 +852,7 @@ function renderLeaderboard(leaderboard) {
 }
 
 document.getElementById('admin-form-cancel')?.addEventListener('click', showAdminPage);
-document.getElementById('admin-back-btn')?.addEventListener('click', showPuzzleSelector);
+document.getElementById('admin-profile-back-btn')?.addEventListener('click', showAdminPage);
 document.getElementById('admin-create-btn')?.addEventListener('click', () => showAdminFormPage(null));
 document.getElementById('admin-link')?.addEventListener('click', (e) => {
     e.preventDefault();
